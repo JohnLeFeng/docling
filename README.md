@@ -104,6 +104,65 @@ print(result.document.export_to_markdown())  # output: "## Docling Technical Rep
 
 More advanced [usage](https://docling-project.github.io/docling/usage/) and [configuration](https://docling-project.github.io/docling/getting_started/installation/) options.
 
+## DocumentFigureClassifier-v2.5 Inference & OpenVINO Benchmark Scripts
+
+This repository includes two standalone scripts for running and benchmarking [`docling-project/DocumentFigureClassifier-v2.5`](https://huggingface.co/docling-project/DocumentFigureClassifier-v2.5) (an `EfficientNetForImageClassification` model that classifies cropped document figures into 26 categories such as `photograph`, `qr_code`, `bar_chart`, `line_chart`, `pie_chart`, `logo`, `table`, `flow_chart`, etc.):
+
+### Prerequisites
+
+Install the required dependencies into your virtual environment (e.g. `____env`):
+
+```bash
+.\____env\Scripts\pip.exe install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+.\____env\Scripts\pip.exe install transformers pillow requests openvino
+```
+
+### 1. `dfc_v2.5_torch.py` — PyTorch Reference Inference
+
+Runs standard PyTorch CPU inference on sample images using `docling-project/DocumentFigureClassifier-v2.5`.
+
+**How to run:**
+
+```bash
+.\____env\Scripts\python.exe dfc_v2.5_torch.py
+```
+
+**What you get:**
+- Downloads and loads `docling-project/DocumentFigureClassifier-v2.5` from Hugging Face.
+- Preprocesses 3 sample COCO images (`224x224` resize + normalization).
+- Prints the full sorted list of all 26 class probabilities `(label, probability)` for each image.
+
+### 2. `dfc_v2.5_ov.py` — OpenVINO Conversion, Accuracy & CPU/GPU/NPU Benchmark
+
+Converts the PyTorch model to OpenVINO IR (`ov_dfc_v2.5/model.xml` and `model.bin`) and evaluates numerical accuracy and inference performance across `CPU`, `GPU`, and `NPU`.
+
+> **Conversion Note:** Replaces `model.efficientnet.pooler` (`AvgPool2d(1280, ceil_mode=True)`) with the mathematically equivalent `torch.nn.AdaptiveAvgPool2d((1, 1))` so static shape validation (`[1, 3, 224, 224]`) succeeds across `CPU`, `GPU`, and `NPU`.
+
+**How to run:**
+
+```bash
+.\____env\Scripts\python.exe dfc_v2.5_ov.py
+```
+
+**What you get:**
+- **OpenVINO IR Model**: Saved to `ov_dfc_v2.5/model.xml` (and `.bin`).
+- **Accuracy vs. PyTorch Reference (per device)**:
+  - Top-1 classification agreement (`%`)
+  - Logits cosine similarity
+  - Maximum absolute difference & mean absolute error (MAE) on both logits and softmax probabilities
+  - Per-image Top-3 predicted classes and probabilities
+- **Inference Performance (per device, static input `[1, 3, 224, 224]`, 5 warmup + 50 timed iterations)**:
+  - Model compile time (`ms`)
+  - Mean, median, minimum, and P95 latency (`ms`)
+  - Throughput (`FPS`)
+- **Summary Comparison Table**: Side-by-side summary across `CPU`, `GPU`, and `NPU`:
+
+| Device | Top-1 (%) | Cosine Sim | Max Prob Diff | Mean (ms) | Median (ms) | FPS |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **CPU** | 100.00 | `0.99999946` | `5.39e-05` | 3.93 | 3.87 | 254.74 |
+| **GPU** | 100.00 | `0.99999911` | `5.36e-05` | 0.73 | 0.61 | 1366.10 |
+| **NPU** | 100.00 | `0.99999893` | `9.00e-06` | 1.25 | 1.23 | 800.37 |
+
 ## Documentation
 
 Check out Docling's [documentation](https://docling-project.github.io/docling/) for details on
